@@ -66,11 +66,11 @@ a_count = 1;
 $('.faq-question').each(function( index ) {
 $(this).attr('href','#faq_'+q_count)
 q_count++
-})
+});
 $('.faq-answer').each(function( index ) {
 $(this).attr('id','faq_'+a_count)
 a_count++
-})
+});
 
 (function () {
   if (!('addEventListener' in window) || !document.head) return;
