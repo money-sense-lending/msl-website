@@ -314,7 +314,7 @@ color:#000;
         <div class="bcalc-row">
           <div class="bcalc-col bcalc-col-2" style="margin-bottom:0;">
             <label class="bcalc-label">Interest rate</label>
-            <div class="bcalc-prefix" style="position:relative;"><input id="bcalc-rate" type="number" step="0.01" class="bcalc-input" value="6.20" style="padding-right:26px;"><span style="left:auto;right:13px;">%</span></div>
+            <div class="bcalc-prefix" style="position:relative;"><input id="bcalc-rate" type="number" step="0.01" class="bcalc-input" value="6.50" style="padding-right:26px;"><span style="left:auto;right:13px;">%</span></div>
           </div>
           <div class="bcalc-col bcalc-col-2" style="margin-bottom:0;">
             <label class="bcalc-label">Loan term</label>
@@ -344,14 +344,36 @@ color:#000;
 <script>
 (function(){
   var $=function(id){return document.getElementById(id);};
-  function auTax(g){
-    var t=0;
-    if(g<=18200)t=0;
-    else if(g<=45000)t=(g-18200)*0.16;
-    else if(g<=135000)t=4288+(g-45000)*0.30;
-    else if(g<=190000)t=31288+(g-135000)*0.37;
-    else t=51638+(g-190000)*0.45;
-    return t+(g>0?g*0.02:0); // + 2% Medicare levy (simplified)
+  /* 2026-27 resident tax (15/30/37/45), LITO and Medicare levy with low-income shade-in.
+     Same engine as the first-home deposit calculator. Rechecked Dec 2026. */
+  function incomeTax(g){
+    if(g<=18200)return 0;
+    if(g<=45000)return (g-18200)*0.15;
+    if(g<=135000)return 4020+(g-45000)*0.30;
+    if(g<=190000)return 31020+(g-135000)*0.37;
+    return 51370+(g-190000)*0.45;
+  }
+  function lito(g){
+    if(g<=37500)return 700;
+    if(g<=45000)return Math.max(0,700-(g-37500)*0.05);
+    return Math.max(0,325-(g-45000)*0.015);
+  }
+  function medicare(g){
+    var lower=28011,upper=35013;
+    if(g<=lower)return 0;
+    if(g<=upper)return (g-lower)*0.10;
+    return g*0.02;
+  }
+  function auTax(g){ return g>0 ? Math.max(0,incomeTax(g)-lito(g))+medicare(g) : 0; }
+  /* HEM floor by total gross household income (monthly), sampled from Quickli's lender panel
+     2026-08-06 (same curve as the deposit calculator); couple = single + ~$1,240/mo. */
+  function hemMonthly(grossAnnual, couple){
+    var pts=[[40000,1350],[60000,1600],[95000,2050],[120000,2400],[150000,2700],[200000,3300]];
+    var base, last=pts[pts.length-1];
+    if(grossAnnual<=pts[0][0]) base=pts[0][1];
+    else if(grossAnnual>=last[0]) base=last[1]+(grossAnnual-last[0])*0.012;
+    else { for(var i=0;i<pts.length-1;i++){ if(grossAnnual<=pts[i+1][0]){ var x0=pts[i][0],y0=pts[i][1],x1=pts[i+1][0],y1=pts[i+1][1]; base=y0+(y1-y0)*(grossAnnual-x0)/(x1-x0); break; } } }
+    return couple ? base+1240 : base;
   }
   function netMonthly(g){return g>0?(g-auTax(g))/12:0;}
   function num(id){var v=parseFloat(($(id).value||'').toString().replace(/[^0-9.]/g,''));return isNaN(v)?0:v;}
@@ -367,14 +389,14 @@ color:#000;
     var deps=parseInt($('bcalc-deps').value)||0;
     var inc1=num('bcalc-income1');
     var inc2=couple?num('bcalc-income2'):0;
-    var rate=(num('bcalc-rate')||6.2)/100;
+    var rate=(num('bcalc-rate')||6.5)/100;
     var term=parseInt($('bcalc-term').value)||30;
     var declared=num('bcalc-expenses');
     var debts=num('bcalc-debts');
     var cards=num('bcalc-cards');
 
     var netMo=netMonthly(inc1)+(couple?netMonthly(inc2):0);
-    var hem=(couple?3000:1900)+deps*450;            // indicative monthly HEM
+    var hem=hemMonthly(inc1+inc2,couple)+deps*450;   // HEM floor (Quickli lender-panel median) + dependants
     var living=Math.max(declared,hem);
     var cardCommit=cards*0.038;
     var surplus=netMo-living-debts-cardCommit;
@@ -454,7 +476,7 @@ color:#000;
       monthly_living_expenses:($('bcalc-expenses').value.trim()?money(num('bcalc-expenses')):'auto (HEM used)'),
       other_loan_repayments_monthly:money(num('bcalc-debts')),
       credit_card_limits:money(num('bcalc-cards')),
-      interest_rate_used:(num('bcalc-rate')||6.2).toFixed(2)+'%',
+      interest_rate_used:(num('bcalc-rate')||6.5).toFixed(2)+'%',
       loan_term:(parseInt($('bcalc-term').value)||30)+' years',
       estimated_borrowing:resultText,
       source:'Borrowing Capacity Calculator'

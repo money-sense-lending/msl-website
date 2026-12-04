@@ -509,11 +509,11 @@
           <li>Total to save = your deposit plus stamp duty. Other buying costs (conveyancing, inspections, moving) are on top of that.</li>
           <li>Take-home pay is worked out from 2026-27 tax rates, the Medicare levy and the low income tax offset. Two incomes are taxed separately. It does not include HECS repayments, salary sacrifice or private health cover.</li>
           <li>Borrowing power assumes rent stops when you buy, repayments are tested at the rate below over 30 years, and your other spending stays the same.</li>
-          <li>Stamp duty lines and scheme price caps use each state's first home buyer settings as at August 2026. State budgets change these.</li>
+          <li>Stamp duty lines and scheme price caps use each state's first home buyer settings as at December 2026. State budgets change these.</li>
         </ul>
         <div class="assump-field">
           <label for="assessRate">Test rate %</label>
-          <input type="number" id="assessRate" step="0.1" min="1" max="15" value="9.0">
+          <input type="number" id="assessRate" step="0.1" min="1" max="15" value="9.5">
         </div>
       </div>
     </details>
@@ -540,7 +540,7 @@
         <h2>Every state, at a glance</h2>
         <button type="button" class="modal-close" id="statesClose" aria-label="Close">&#10005;</button>
       </div>
-      <p class="hint">Stamp duty is what first home buyers pay (or don't). The 5% deposit scheme is the government First Home Guarantee: buy with 5% deposit, no LMI, no income caps. Price caps below are as at August 2026 and change with government budgets.</p>
+      <p class="hint">Stamp duty is what first home buyers pay (or don't). The 5% deposit scheme is the government First Home Guarantee: buy with 5% deposit, no LMI, no income caps. Price caps below are as at December 2026 and change with government budgets.</p>
 
       <div class="state-block"><h3>VIC</h3>
         <p><b>Stamp duty:</b> $0 up to $600,000 (new or established), discount from $600,001 to $750,000.</p>
@@ -603,7 +603,7 @@
     var d=new Date();d.setMonth(d.getMonth()+Math.ceil(months));
     return d.toLocaleDateString("en-AU",{month:"short"})+" '"+String(d.getFullYear()).slice(-2);
   }
-  /* ===== Stamp duty, verified against each state government's own rate tables, Aug 2026.
+  /* ===== Stamp duty, verified against each state government's own rate tables, Aug 2026; rechecked Dec 2026 (QLD + NSW band fixed).
      Progressive bracket eval + per-state first-home rule. NSW confirmed correct by Dougal.
      Concession slivers the govt doesn't publish a formula for are flagged as estimates. */
   function bd(v,t){var b=t[0];for(var i=0;i<t.length;i++){if(v>=t[i][0])b=t[i];else break;}return b[1]+b[2]*(v-b[0]);}
@@ -624,14 +624,19 @@
   function ntDuty(v){if(v<=525000){var V=v/1000;return 0.06571441*V*V+15*V;}return v*0.0495;}
   function genDuty(c,v){if(c==="VIC")return vicGeneralDuty(v);if(c==="NT")return ntDuty(v);return bd(v,GEN[c]);}
   /* returns {amount, estimate} - amount is first-home duty payable, added to the savings target */
+  /* QLD owner-occupier "home concession" rates + the stepped first-home concession (contracts from 9 Jun 2024), qro.qld.gov.au */
+  var QLDHOME=[[0,0,.01],[350000,3500,.035],[540000,10150,.045],[1000000,30850,.0575]];
+  function qldFhbCut(v){if(v<710000)return 17350;if(v>=800000)return 0;return 17350-1735*Math.floor((v-700000)/10000);}
+  function up100(v){return Math.ceil(v/100)*100;} /* QLD, WA, TAS charge per $100 or part */
   function stampDuty(c,v){
     if(!(v>0))return {amount:0,estimate:false};
     if(c==="VIC"){if(v<=600000)return {amount:0,estimate:false};if(v<=750000)return {amount:vicGeneralDuty(v)*(v-600000)/150000,estimate:false};return {amount:vicGeneralDuty(v),estimate:false};}
-    if(c==="NSW"){if(v<=800000)return {amount:0,estimate:false};if(v<1000000)return {amount:genDuty("NSW",1000000)*(v-800000)/200000,estimate:true};return {amount:genDuty("NSW",v),estimate:false};}
-    if(c==="QLD"){if(v<=700000)return {amount:0,estimate:false};if(v<800000)return {amount:genDuty("QLD",800000)*(v-700000)/100000,estimate:true};return {amount:genDuty("QLD",v),estimate:false};}
-    if(c==="WA"){if(v<=600000)return {amount:0,estimate:false};if(v<=800000)return {amount:0.1615*(v-600000),estimate:false};return {amount:genDuty("WA",v),estimate:false};}
+    /* NSW FHBAS concession band, Duties Act s78A: N - ((1,000,000 - V)/200,000) x D, N = duty at V, D = duty at $800k */
+    if(c==="NSW"){if(v<=800000)return {amount:0,estimate:false};if(v<1000000)return {amount:Math.max(0,genDuty("NSW",v)-((1000000-v)/200000)*genDuty("NSW",800000)),estimate:true};return {amount:genDuty("NSW",v),estimate:false};}
+    if(c==="QLD"){var q=up100(v);return {amount:Math.max(0,bd(q,QLDHOME)-qldFhbCut(q)),estimate:false};}
+    if(c==="WA"){var w=up100(v);if(w<=600000)return {amount:0,estimate:false};if(w<=800000)return {amount:0.1615*(w-600000),estimate:false};return {amount:genDuty("WA",w),estimate:false};}
     if(c==="SA")return {amount:genDuty("SA",v),estimate:false};
-    if(c==="TAS")return {amount:genDuty("TAS",v),estimate:false};
+    if(c==="TAS")return {amount:genDuty("TAS",up100(v)),estimate:false};
     if(c==="NT")return {amount:genDuty("NT",v),estimate:false};
     if(c==="ACT")return {amount:0,estimate:false};
     return {amount:0,estimate:false};
@@ -679,7 +684,7 @@
     return Math.max(0,325-(g-45000)*0.015);
   }
   function medicare(g){
-    var lower=29207,upper=36509;
+    var lower=28011,upper=35013; /* Medicare Levy Act s7, current 1 Jul 2026 */
     if(g<=lower)return 0;
     if(g<=upper)return (g-lower)*0.10;
     return g*0.02;
@@ -702,7 +707,7 @@
         eat=num("eatingout"),subs=num("subs"),car=num("car"),loans=num("loans"),other=num("other"),
         savings=num("savings"),price=num("price"),
         pct=parseFloat($("depositPct").value),
-        testRate=parseFloat($("assessRate").value)||9;
+        testRate=parseFloat($("assessRate").value)||9.5;
 
     var parts=$("state").value.split("|"),code=parts[0],cap=parseFloat(parts[2]);
     var duty=stampDuty(code,price);
