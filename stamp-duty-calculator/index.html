@@ -278,6 +278,9 @@ color:#000;
   }
   var leadPending=false, fullSent=false;
   function postLead(payload,beacon){
+    /* Never email a lead without real contact details (stops bots that click buttons without typing). */
+    var ph=String(payload.phone||'').replace(/\D/g,'');
+    if(!String(payload.name||'').trim()||!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(payload.email||'').trim())||ph.length<8){return false;}
     payload.access_key=WEB3FORMS_ACCESS_KEY;
     payload.from_name='Money Sense Lending website';
     var body=JSON.stringify(payload);
