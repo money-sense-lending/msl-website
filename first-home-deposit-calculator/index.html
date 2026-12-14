@@ -881,17 +881,24 @@
   window.MSL_SEND_CONTACT=function(name,email,mobile){
     var status=$("contactStatus"),btn=$("contactSend");
     btn.disabled=true;btn.textContent="Sending...";
+    /* Emailed to Dougal via Web3Forms, same as the other mslending.au calculators.
+       (Was POST /api/contact, which only exists on saving-for-deposit.mslending.au: 404 here.) */
     var payload={
-      name:name,email:email,mobile:mobile,
-      aimingAt:fmt(num("price"))+" in "+$("state").options[$("state").selectedIndex].text,
-      depositDate:$("bigTime").textContent
+      access_key:"208a09c8-8c6a-4edb-9136-bdd58c3c9b37", // gitleaks:allow
+      from_name:"Money Sense Lending website",
+      subject:"First Home Deposit lead \u2014 "+name+" \u2014 "+fmt(num("price")),
+      name:name,email:email,phone:mobile,
+      aiming_at:fmt(num("price"))+" in "+$("state").options[$("state").selectedIndex].text,
+      deposit_date:$("bigTime").textContent,
+      action_requested:"Wants Money Sense Lending to work out their deposit plan. Call or email them.",
+      source:"First Home Deposit Calculator (mslending.au)"
     };
-    fetch("/api/contact",{
+    fetch("https://api.web3forms.com/submit",{
       method:"POST",
       headers:{"Content-Type":"application/json",Accept:"application/json"},
       body:JSON.stringify(payload)
     }).then(function(r){return r.json()}).then(function(d){
-      if(!d||d.ok!==true){throw new Error("not saved")}
+      if(!d||d.success!==true){throw new Error("not saved")}
       btn.textContent="Request sent";
       status.textContent="Done, "+name.split(" ")[0]+". The Money Sense Lending team will be in touch.";
     }).catch(function(){
