@@ -13,3 +13,7 @@
 
 /assets/js/*
   Cache-Control: public, max-age=86400, must-revalidate
+
+# Keep the pages.dev copy out of search results so it never competes with mslending.au
+https://:project.pages.dev/*
+  X-Robots-Tag: noindex
